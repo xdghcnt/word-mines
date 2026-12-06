@@ -13,6 +13,8 @@ function init(wsServer, path) {
         app.use("/words-mines", wsServer.static(`${registry.config.appDir}/public`));
     registry.handleAppPage(path, `${__dirname}/public/app.html`);
 
+    /* Слова — из words-manager, словарь Alias по уровню 1–4 (Easy…Insane);
+       этот файл — запасной на случай, когда words-manager не отвечает */
     const defaultWords = JSON.parse(fs.readFileSync(`${registry.config.appDir}/moderated-words.json`));
 
     class GameState extends wsServer.users.RoomState {
@@ -72,15 +74,25 @@ function init(wsServer, path) {
                     buttonEnabled: true
                 },
                 state = {
-                    roomWordsList: shuffleArray(defaultWords[room.wordsLevel]),
+                    /* пак целиком; слова словаря — в wordStore */
+                    roomWordsList: null,
                     words: [],
                     closedHints: {},
                     closedWord: null,
+                    closedWordId: null,
+                    wordStore: {hand: [], played: {}},
                     bannedHints: {},
                     unbannedHints: {},
                 };
             this.room = room;
             this.state = state;
+            this.wordHand = wsServer.wordsApi && wsServer.wordsApi.hand({
+                store: state.wordStore,
+                source: () => room.packName ? null
+                    : {dictionary: "ALIAS", ratio: [1, 2, 3, 4].map((it) => it === room.wordsLevel ? 1 : 0)},
+                log: (message) => registry.log(`word-mines ${message}`),
+            });
+            this.wordHand && this.wordHand.fill();
             this.lastInteraction = new Date();
             let interval;
             const
@@ -117,7 +129,7 @@ function init(wsServer, path) {
                             } else if (room.master === playerId)
                                 if (room.phase !== 4) {
                                     send(playerId, "player-state", {
-                                        closedHints: null, closedWord: state.closedWord,
+                                        closedHints: null, closedWord: state.closedWord, closedWordId: state.closedWordId,
                                         bannedHints: null, unbannedHints: null
                                     });
                                 } else {
@@ -130,6 +142,7 @@ function init(wsServer, path) {
                                 send(playerId, "player-state", {
                                     closedHints: state.closedHints,
                                     closedWord: state.closedWord,
+                                    closedWordId: state.closedWordId,
                                     bannedHints: state.bannedHints,
                                     unbannedHints: state.unbannedHints
                                 });
@@ -138,6 +151,7 @@ function init(wsServer, path) {
                                 send(playerId, "player-state", {
                                     closedHints: state.closedHints,
                                     closedWord: state.closedWord,
+                                    closedWordId: state.closedWordId,
                                     bannedHints: state.bannedHints,
                                     unbannedHints: state.unbannedHints
                                 })
@@ -263,6 +277,7 @@ function init(wsServer, path) {
                     }
                     ;
                     room.word = state.closedWord;
+                    room.wordId = state.closedWordId;
                     room.hints = state.closedHints;
                     room.wasMaster.push(room.master);
                     room.readyPlayers.clear();
@@ -321,7 +336,7 @@ function init(wsServer, path) {
                             room.playerAcceptVotes.clear();
                             room.playerHints.clear();
                             room.scoreChanges = {};
-                            room.word = state.closedWord = room.guessedWord = null;
+                            room.word = state.closedWord = room.guessedWord = room.wordId = null;
                             nextGuessPlayer();
                             room.readyPlayers.add(room.master);
                             room.readyPlayers.add(room.guesPlayer);
@@ -336,9 +351,16 @@ function init(wsServer, path) {
                         update();
                     }
                 },
+                /* слово из words-manager, а у пака или без words-manager —
+                   из своего списка по кругу */
                 dealWord = () => {
+                    const word = this.wordHand && this.wordHand.draw();
+                    state.closedWordId = word ? word.id : null;
+                    if (word)
+                        return word.text;
                     if (state.words.length === 0)
-                        state.words = [...state.roomWordsList];
+                        state.words = shuffleArray([...(room.packName && state.roomWordsList
+                            || defaultWords[room.wordsLevel])]);
                     return state.words.pop();
                 },
                 startTeamPhase = () => {
@@ -436,7 +458,7 @@ function init(wsServer, path) {
                             room.playerAcceptVotes.clear();
                             room.playerHints.clear();
                             room.scoreChanges = {};
-                            room.word = state.closedWord = room.guessedWord = null;
+                            room.word = state.closedWord = room.guessedWord = room.wordId = null;
                             nextGuessPlayer();
                             room.readyPlayers.add(room.master);
                             room.readyPlayers.add(room.guesPlayer);
@@ -607,7 +629,8 @@ function init(wsServer, path) {
                         else if (!room.packName) {
                             room.wordsLevel = parseFloat(value);
                             state.words = [];
-                            this.state.roomWordsList = shuffleArray(defaultWords[room.wordsLevel]);
+                            this.wordHand && this.wordHand.reset();
+                            this.wordHand && this.wordHand.fill();
                         }
                     update();
                 },
@@ -691,6 +714,8 @@ function init(wsServer, path) {
                 "unset-words": (user) => {
                     if (room.hostId === user) {
                         this.room.packName = null;
+                        state.words = [];
+                        this.wordHand && this.wordHand.fill();
                         update();
                     }
                 },
@@ -728,6 +753,15 @@ function init(wsServer, path) {
         setSnapshot(snapshot) {
             Object.assign(this.room, snapshot.room);
             Object.assign(this.state, snapshot.state);
+            /* дамп до words-manager: там словарь целиком и нет запаса */
+            if (!this.room.packName)
+                this.state.roomWordsList = null;
+            this.state.wordStore = this.state.wordStore || {hand: [], played: {}};
+            if (this.wordHand) {
+                this.wordHand.store = this.state.wordStore;
+                this.wordHand.reset();
+                this.wordHand.fill();
+            }
             this.room.paused = true;
             this.room.inactivePlayers = new JSONSet(this.room.inactivePlayers);
             this.room.onlinePlayers = new JSONSet();

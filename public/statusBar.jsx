@@ -120,12 +120,15 @@ class Title extends React.Component {
 
 class ClosedWord extends React.Component {
     render() {
-        const { text, mistake } = this.props;
+        const { text, mistake, data, wordId } = this.props;
         return (
             <div className={cs("closed-word", { mistake, back: !mistake && text == null })}>
                 {(text != null || mistake)
                     ? <div>{window.hyphenate(text ? text : `(${t("empty")})`)}</div>
                     : <div className="card-logo"> X X X </div>}
+                {text != null && wordId
+                    ? <WordPageLink data={data} wordId={wordId} section="alias" className="closed-word-link" />
+                    : ""}
                 {this.props.children}
             </div>
         )
@@ -169,7 +172,7 @@ class HintForm extends React.Component {
                         </div>
                     </div>
                 </div>
-                <ClosedWord text={closedWord} />
+                <ClosedWord text={closedWord} data={data} wordId={data.closedWordId} />
 
             </div>
         )
@@ -182,7 +185,7 @@ class MasterTarget extends React.Component {
         const { master, closedWord } = data;
         return (
             <div className="master-target">
-                <ClosedWord text={closedWord} />
+                <ClosedWord text={closedWord} data={data} wordId={data.closedWordId} />
             </div>
         )
     }
@@ -235,7 +238,8 @@ class ClosedWordResult extends React.Component {
 
         if (wordGuessed || wordAccepted) {
             return (
-                <ClosedWord text={wordGuessed ? word : guessedWord}>
+                <ClosedWord text={wordGuessed ? word : guessedWord} data={data}
+                    wordId={wordGuessed ? data.wordId : null}>
 
 
                     <div className="bl-corner">
@@ -246,7 +250,7 @@ class ClosedWordResult extends React.Component {
         }
         return (
             <div className="closed-word-result">
-                <ClosedWord text={word} />
+                <ClosedWord text={word} data={data} wordId={data.wordId} />
 
             </div>
         )

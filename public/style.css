@@ -1355,3 +1355,15 @@ input#hint-input {
 .role-action {
     padding-top: 5px;
 }
+
+/* ссылка на страницу слова — в строку после слова, внутри плашки */
+.closed-word:has(.closed-word-link) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.closed-word .closed-word-link {
+    color: #fff;
+}
