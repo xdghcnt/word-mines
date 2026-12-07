@@ -66,6 +66,10 @@ function init(wsServer, path) {
                     managedVoice: true,
                     masterKicked: false,
                     noHints: false,
+                    /* пак words-manager: id переживает рестарт, сам пак
+                       грузим заново */
+                    packId: null,
+                    packName: null,
                     filtered: [],
                     blackEye: [],
                     isLiked: true,
@@ -484,7 +488,7 @@ function init(wsServer, path) {
                     }
                 };
             this.unsetCustomWords = () => {
-                this.room.packName = null;
+                this.room.packName = this.room.packId = null;
                 send(room.hostId, "subscribe-needed")
                 this.updatePublicState();
             }
@@ -686,34 +690,23 @@ function init(wsServer, path) {
                         endRound();
                     }
                 },
-                "setup-words": (user, packName, words) => {
-                    if (checkCanSetCustom() && room.hostId === user && words.length <= 1500) {
-                        if (words) {
-                            state.words = [];
-                            this.state.roomWordsList = shuffleArray(words);
-                            room.packName = packName || "Пользовательский";
-                            update();
-                        }
+                /* Пак из words-manager по id (WordPackSelector в движке);
+                   ручного списка в комнате больше нет — веха 11 words-manager */
+                "setup-words-preset": async (user, packId) => {
+                    if (room.hostId !== user || !checkCanSetCustom()) return;
+                    let pack;
+                    try {
+                        pack = await this.loadWordPack(packId);
+                    } catch (e) {
+                        return;
                     }
-                },
-                "setup-words-preset": (user, packName) => {
-                    if (checkCanSetCustom() && room.hostId === user) {
-                        fs.readFile(`${appDir}/custom/${packName}.json`, "utf8", (err, str) => {
-                            if (str) {
-                                const data = JSON.parse(str);
-                                state.words = [];
-                                this.state.roomWordsList = shuffleArray(data.wordList);
-                                room.packName = packName;
-                                update();
-                            }
-                            if (err)
-                                send(user, "message", JSON.stringify(err));
-                        });
-                    }
+                    if (room.hostId !== user) return;
+                    this.setPack(pack);
+                    update();
                 },
                 "unset-words": (user) => {
                     if (room.hostId === user) {
-                        this.room.packName = null;
+                        this.room.packName = this.room.packId = null;
                         state.words = [];
                         this.wordHand && this.wordHand.fill();
                         update();
@@ -730,6 +723,29 @@ function init(wsServer, path) {
             }
         }
 
+        /* Пак после рестарта — заново из words-manager по id. Пока едет,
+           слова идут из вшитого списка уровня */
+        restorePack() {
+            const room = this.room, state = this.state, packId = room.packId,
+                packPlayed = state.packPlayed;
+            delete state.packPlayed;
+            if (!packId)
+                return;
+            state.roomWordsList = null;
+            state.words = [];
+            this.loadWordPack(packId).then((pack) => {
+                if (room.packId !== packId) return;
+                this.setPack(pack, packPlayed);
+                this.updatePublicState();
+            }).catch(() => {
+                if (room.packId !== packId) return;
+                room.packName = room.packId = null;
+                state.words = [];
+                this.wordHand && this.wordHand.fill();
+                this.updatePublicState();
+            });
+        }
+
         getPlayerCount() {
             return Object.keys(this.room.playerNames).length;
         }
@@ -742,10 +758,25 @@ function init(wsServer, path) {
             return this.lastInteraction;
         }
 
+        /* Поставить пак: played — строки, уже сыгранные до рестарта */
+        setPack(pack, played) {
+            const skip = new Set(played || []);
+            this.state.roomWordsList = pack.items;
+            this.state.words = shuffleArray(pack.items.filter((it) => !skip.has(it)));
+            this.room.packId = pack.id;
+            this.room.packName = pack.name;
+        }
+
         getSnapshot() {
+            const state = this.state;
+            if (!this.room.packId || !state.roomWordsList)
+                return {room: this.room, state, player: this.player};
+            /* пак в дамп не кладём — после рестарта грузим по room.packId;
+               кладём только строки, уже сыгранные в этом круге */
+            const left = new Set(state.words), {roomWordsList, words, ...rest} = state;
             return {
                 room: this.room,
-                state: this.state,
+                state: {...rest, packPlayed: roomWordsList.filter((it) => !left.has(it))},
                 player: this.player
             };
         }
@@ -756,6 +787,7 @@ function init(wsServer, path) {
             /* дамп до words-manager: там словарь целиком и нет запаса */
             if (!this.room.packName)
                 this.state.roomWordsList = null;
+            this.restorePack();
             this.state.wordStore = this.state.wordStore || {hand: [], played: {}};
             if (this.wordHand) {
                 this.wordHand.store = this.state.wordStore;
