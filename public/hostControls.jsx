@@ -164,6 +164,7 @@ class HostControls extends React.Component {
                              title="Ссылки на слова: страница слова — голоса и обсуждение"
                              className="material-icons start-game settings-button">
                             {wordLinksMode.isOn() ? "link" : "link_off"}</i> : ""}
+                    <WordsSiteLink data={data} section="alias"/>
                     {isHost ? (!inProcess
                         ? (<i onClick={() => this.clickTogglePause()}
                             className="material-icons start-game settings-button">play_arrow</i>)
