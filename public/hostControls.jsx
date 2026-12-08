@@ -157,6 +157,12 @@ class HostControls extends React.Component {
                     {data.userId === data.hostId ?
                         <i onClick={() => this.setRoomMode()}
                             className="material-icons exit settings-button">store</i> : ""}
+                    {/* «Ссылки на слова» — режим: включил — иконка у слова, переход по ней выключает */}
+                    {(data.wordsSiteUrl && !data.packId)
+                        ? <i onClick={() => wordLinksMode.set(!wordLinksMode.isOn())}
+                             title="Ссылки на слова: страница слова — голоса и обсуждение"
+                             className="material-icons start-game settings-button">
+                            {wordLinksMode.isOn() ? "link" : "link_off"}</i> : ""}
                     {isHost ? (!inProcess
                         ? (<i onClick={() => this.clickTogglePause()}
                             className="material-icons start-game settings-button">play_arrow</i>)
