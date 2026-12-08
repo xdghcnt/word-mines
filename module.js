@@ -345,6 +345,7 @@ function init(wsServer, path) {
                             room.readyPlayers.add(room.master);
                             room.readyPlayers.add(room.guesPlayer);
                             state.closedWord = dealWord();
+                            this.reportPackPlayers([...room.players]);
                             startTimer();
                             update();
                             updatePlayerState();
@@ -467,6 +468,7 @@ function init(wsServer, path) {
                             room.readyPlayers.add(room.master);
                             room.readyPlayers.add(room.guesPlayer);
                             state.closedWord = dealWord();
+                            this.reportPackPlayers([...room.players]);
                             startTimer();
                             update();
                             updatePlayerState();
