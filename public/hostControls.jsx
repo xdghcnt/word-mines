@@ -138,20 +138,21 @@ class HostControls extends React.Component {
 
                         </div>
                     </div>
-                    {isHost || data.packName ? <div className="little-controls custom-pack-button">
+                    {/* окно пака открывает любой — смотреть; ставит ведущий */}
+                    <div className="little-controls custom-pack-button">
                         {!data.packName ? <div className="settings-button" onClick={() => this.handleClickOpenCustom()}>
                             Тематический
                         </div> : ""}
-                        {data.packName ? <div className={cs("custom-pack-name", {"settings-button": isHost})}
-                                                title={isHost ? "Сменить пак" : ""}
-                                                onClick={() => isHost && this.handleClickOpenCustom()}>
+                        {data.packName ? <div className="custom-pack-name settings-button"
+                                                title={isHost ? "Сменить пак" : "Пак"}
+                                                onClick={() => this.handleClickOpenCustom()}>
                             <i className="material-icons">library_books</i>
                             {data.packName}
                         </div> : ""}
                         {(!data.packName || !isHost) ? "" : <div className="settings-button" onClick={() => this.handleUnsetCustom()}>
                             <span className="material-icons unset-pack">disabled_by_default </span>
                         </div>}
-                    </div> : ""}
+                    </div>
                 </div>) : ""}
                 <div className="side-buttons">
                     {data.userId === data.hostId ?
