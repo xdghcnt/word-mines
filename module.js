@@ -132,7 +132,7 @@ function init(wsServer, path) {
                             } else if (room.master === playerId)
                                 if (room.phase !== 4) {
                                     send(playerId, "player-state", {
-                                        closedHints: null, closedWord: state.closedWord, closedWordId: state.closedWordId,
+                                        closedHints: null, closedWord: state.closedWord, closedWordId: state.closedWordId, closedWordFallback: state.closedWordFallback,
                                         bannedHints: null, unbannedHints: null
                                     });
                                 } else {
@@ -145,7 +145,7 @@ function init(wsServer, path) {
                                 send(playerId, "player-state", {
                                     closedHints: state.closedHints,
                                     closedWord: state.closedWord,
-                                    closedWordId: state.closedWordId,
+                                    closedWordId: state.closedWordId, closedWordFallback: state.closedWordFallback,
                                     bannedHints: state.bannedHints,
                                     unbannedHints: state.unbannedHints
                                 });
@@ -154,7 +154,7 @@ function init(wsServer, path) {
                                 send(playerId, "player-state", {
                                     closedHints: state.closedHints,
                                     closedWord: state.closedWord,
-                                    closedWordId: state.closedWordId,
+                                    closedWordId: state.closedWordId, closedWordFallback: state.closedWordFallback,
                                     bannedHints: state.bannedHints,
                                     unbannedHints: state.unbannedHints
                                 })
@@ -281,6 +281,7 @@ function init(wsServer, path) {
                     ;
                     room.word = state.closedWord;
                     room.wordId = state.closedWordId;
+                    room.wordFallback = state.closedWordFallback;
                     room.hints = state.closedHints;
                     room.wasMaster.push(room.master);
                     room.readyPlayers.clear();
@@ -340,6 +341,7 @@ function init(wsServer, path) {
                             room.playerHints.clear();
                             room.scoreChanges = {};
                             room.word = state.closedWord = room.guessedWord = room.wordId = null;
+                            room.wordFallback = false;
                             nextGuessPlayer();
                             room.readyPlayers.add(room.master);
                             room.readyPlayers.add(room.guesPlayer);
@@ -360,6 +362,8 @@ function init(wsServer, path) {
                 dealWord = () => {
                     const word = this.wordHand && this.wordHand.draw();
                     state.closedWordId = word ? word.id : null;
+                    /* words-manager не ответил — слово из вшитого списка */
+                    state.closedWordFallback = !word && !!this.wordHand && this.wordHand.live;
                     if (word)
                         return word.text;
                     if (state.words.length === 0)
@@ -463,6 +467,7 @@ function init(wsServer, path) {
                             room.playerHints.clear();
                             room.scoreChanges = {};
                             room.word = state.closedWord = room.guessedWord = room.wordId = null;
+                            room.wordFallback = false;
                             nextGuessPlayer();
                             room.readyPlayers.add(room.master);
                             room.readyPlayers.add(room.guesPlayer);

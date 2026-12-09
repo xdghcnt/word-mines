@@ -120,14 +120,14 @@ class Title extends React.Component {
 
 class ClosedWord extends React.Component {
     render() {
-        const { text, mistake, data, wordId } = this.props;
+        const { text, mistake, data, wordId, fallback } = this.props;
         return (
             <div className={cs("closed-word", { mistake, back: !mistake && text == null })}>
                 {(text != null || mistake)
                     ? <div>{window.hyphenate(text ? text : `(${t("empty")})`)}</div>
                     : <div className="card-logo"> X X X </div>}
-                {text != null && wordId
-                    ? <WordPageLink data={data} wordId={wordId} section="alias" className="closed-word-link" mode={true} />
+                {text != null && (wordId || fallback)
+                    ? <WordPageLink data={data} wordId={wordId} fallback={fallback} section="alias" className="closed-word-link" mode={true} />
                     : ""}
                 {this.props.children}
             </div>
@@ -172,7 +172,7 @@ class HintForm extends React.Component {
                         </div>
                     </div>
                 </div>
-                <ClosedWord text={closedWord} data={data} wordId={data.closedWordId} />
+                <ClosedWord text={closedWord} data={data} wordId={data.closedWordId} fallback={data.closedWordFallback} />
 
             </div>
         )
@@ -185,7 +185,7 @@ class MasterTarget extends React.Component {
         const { master, closedWord } = data;
         return (
             <div className="master-target">
-                <ClosedWord text={closedWord} data={data} wordId={data.closedWordId} />
+                <ClosedWord text={closedWord} data={data} wordId={data.closedWordId} fallback={data.closedWordFallback} />
             </div>
         )
     }
@@ -239,7 +239,8 @@ class ClosedWordResult extends React.Component {
         if (wordGuessed || wordAccepted) {
             return (
                 <ClosedWord text={wordGuessed ? word : guessedWord} data={data}
-                    wordId={wordGuessed ? data.wordId : null}>
+                    wordId={wordGuessed ? data.wordId : null}
+                    fallback={wordGuessed && data.wordFallback}>
 
 
                     <div className="bl-corner">
@@ -250,7 +251,7 @@ class ClosedWordResult extends React.Component {
         }
         return (
             <div className="closed-word-result">
-                <ClosedWord text={word} data={data} wordId={data.wordId} />
+                <ClosedWord text={word} data={data} wordId={data.wordId} fallback={data.wordFallback} />
 
             </div>
         )
